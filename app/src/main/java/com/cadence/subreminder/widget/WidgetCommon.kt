@@ -1,89 +1,186 @@
 package com.cadence.subreminder.widget
 
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.glance.GlanceId
-import androidx.glance.GlanceModifier
-import androidx.glance.ImageProvider
-import androidx.glance.action.ActionParameters
-import androidx.glance.action.actionParametersOf
-import androidx.glance.action.clickable
-import androidx.glance.appwidget.action.ActionCallback
-import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.cornerRadius
-import androidx.glance.appwidget.state.updateAppWidgetState
-import androidx.glance.appwidget.updateAll
-import androidx.glance.background
-import androidx.glance.layout.Alignment
-import androidx.glance.layout.Box
-import androidx.glance.layout.Row
-import androidx.glance.layout.Spacer
-import androidx.glance.layout.padding
-import androidx.glance.layout.size
-import androidx.glance.layout.width
-import androidx.glance.state.PreferencesGlanceStateDefinition
-import androidx.glance.text.FontWeight
-import androidx.glance.text.Text
-import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.view.View
+import android.widget.RemoteViews
+import androidx.core.content.ContextCompat
+import com.cadence.subreminder.MainActivity
 import com.cadence.subreminder.R
+import com.cadence.subreminder.data.CadenceFormat
 import com.cadence.subreminder.data.EnrichedSubscription
 import com.cadence.subreminder.data.SubscriptionRepository
 import com.cadence.subreminder.data.UrgencyLevel
+import kotlin.math.roundToInt
 
-val PARAM_SUB_ID = ActionParameters.Key<Long>("cadence_sub_id")
-val PARAM_PAGE_DELTA = ActionParameters.Key<Int>("cadence_page_delta")
-val PARAM_PAGE_COUNT = ActionParameters.Key<Int>("cadence_page_count")
-val PARAM_WIDGET_KIND = ActionParameters.Key<String>("cadence_widget_kind")
-val PREF_PAGE_INDEX = intPreferencesKey("cadence_page_index")
+object WidgetKinds {
+    const val FOCUS = "focus"
+    const val COMPACT = "compact"
+    const val PANORAMA = "panorama"
 
-class ToggleManualRenewAction : ActionCallback {
-    override suspend fun onAction(
-        context: Context,
-        glanceId: GlanceId,
-        parameters: ActionParameters
-    ) {
-        val subId = parameters[PARAM_SUB_ID] ?: return
-        SubscriptionRepository(context).toggleManualRenew(subId)
-    }
-}
-
-class PageStepAction : ActionCallback {
-    override suspend fun onAction(
-        context: Context,
-        glanceId: GlanceId,
-        parameters: ActionParameters
-    ) {
-        val delta = parameters[PARAM_PAGE_DELTA] ?: return
-        val pageCount = (parameters[PARAM_PAGE_COUNT] ?: 1).coerceAtLeast(1)
-        val kind = parameters[PARAM_WIDGET_KIND] ?: "compact"
-        updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
-            prefs.toMutablePreferences().apply {
-                val cur = this[PREF_PAGE_INDEX] ?: 0
-                val next = ((cur + delta) % pageCount + pageCount) % pageCount
-                this[PREF_PAGE_INDEX] = next
-            }
-        }
-        when (kind) {
-            "focus" -> FocusWidget2x2().update(context, glanceId)
-            "compact" -> CompactWidget4x2().update(context, glanceId)
-            "panorama" -> PanoramaWidget4x4().update(context, glanceId)
-        }
-    }
+    const val MODE_STACK = "stack"
+    const val MODE_SCROLL = "scroll"
 }
 
 object WidgetRefreshHelper {
     suspend fun updateAll(context: Context) {
-        runCatching { FocusWidget2x2().updateAll(context) }
-        runCatching { CompactWidget4x2().updateAll(context) }
-        runCatching { PanoramaWidget4x4().updateAll(context) }
+        val manager = AppWidgetManager.getInstance(context)
+        val subs = SubscriptionRepository(context).getEnrichedNow()
+
+        updateProvider(context, manager, FocusWidget2x2Receiver::class.java, WidgetKinds.FOCUS, subs)
+        updateProvider(context, manager, CompactWidget4x2Receiver::class.java, WidgetKinds.COMPACT, subs)
+        updateProvider(context, manager, PanoramaWidget4x4Receiver::class.java, WidgetKinds.PANORAMA, subs)
+    }
+
+    fun updateSingle(
+        context: Context,
+        manager: AppWidgetManager,
+        appWidgetId: Int,
+        kind: String,
+        subs: List<EnrichedSubscription>
+    ) {
+        val options = manager.getAppWidgetOptions(appWidgetId)
+        val minH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+
+        val (mode, rowsPerPage, layoutRes, adapterViewId) = when (kind) {
+            WidgetKinds.FOCUS -> {
+                val h = if (minH > 0) minH else 155
+                if (h >= 126) {
+                    WidgetLayoutSpec(WidgetKinds.MODE_STACK, 1, R.layout.widget_focus_2x2_stack, R.id.widget_stack_view)
+                } else {
+                    WidgetLayoutSpec(WidgetKinds.MODE_SCROLL, 1, R.layout.widget_focus_2x2_scroll, R.id.widget_list_view)
+                }
+            }
+
+            WidgetKinds.COMPACT -> {
+                val h = if (minH > 0) minH else 185
+                val fit = ((h - 60) / 44)
+                if (fit >= 2) {
+                    WidgetLayoutSpec(WidgetKinds.MODE_STACK, fit.coerceAtMost(6), R.layout.widget_compact_4x2_stack, R.id.widget_stack_view)
+                } else {
+                    WidgetLayoutSpec(WidgetKinds.MODE_SCROLL, 1, R.layout.widget_compact_4x2_scroll, R.id.widget_list_view)
+                }
+            }
+
+            else -> {
+                val h = if (minH > 0) minH else 350
+                val fit = ((h - 156) / 48)
+                if (fit >= 2) {
+                    WidgetLayoutSpec(WidgetKinds.MODE_STACK, fit.coerceAtMost(8), R.layout.widget_panorama_4x4_stack, R.id.widget_stack_view)
+                } else {
+                    WidgetLayoutSpec(WidgetKinds.MODE_SCROLL, 1, R.layout.widget_panorama_4x4_scroll, R.id.widget_list_view)
+                }
+            }
+        }
+
+        val rv = RemoteViews(context.packageName, layoutRes)
+
+        // Header / Hero / Footer text bindings
+        when (kind) {
+            WidgetKinds.COMPACT -> {
+                val next30Rmb = subs.filter { it.daysLeft <= 30 && !it.isManualRenewed }.sumOf { it.priceCny }
+                rv.setTextViewText(R.id.header_title, "近期续费清单 · ${subs.size}项")
+                rv.setTextViewText(R.id.header_summary, "30天待付 ${CadenceFormat.formatRmb(next30Rmb)}")
+            }
+
+            WidgetKinds.PANORAMA -> {
+                val monthlyAvgRmb = subs.sumOf { it.monthlyNormCny }
+                val yearlyEstRmb = monthlyAvgRmb * 12.0
+                val next7Rmb = subs.filter { it.daysLeft <= 7 && !it.isManualRenewed }.sumOf { it.priceCny }
+                val nextUnpaid = subs.firstOrNull { !it.isManualRenewed } ?: subs.firstOrNull()
+
+                rv.setTextViewText(R.id.hero_eyebrow, "月均订阅支出 (RMB) · ${subs.size} 项生效")
+                rv.setTextViewText(R.id.hero_monthly, "${CadenceFormat.formatRmb(monthlyAvgRmb)}/月")
+                rv.setTextViewText(R.id.hero_next7, "未来 7 天待付 ${CadenceFormat.formatRmb(next7Rmb)}")
+                rv.setTextViewText(R.id.footer_yearly, "年度预估 ${CadenceFormat.formatRmbInt(yearlyEstRmb)}")
+
+                if (nextUnpaid != null) {
+                    rv.setViewVisibility(R.id.hero_next_chip, View.VISIBLE)
+                    rv.setTextViewText(R.id.hero_next_chip, "最近：${nextUnpaid.remainText}")
+                    rv.setInt(R.id.hero_next_chip, "setBackgroundResource", urgencyPillBgRes(nextUnpaid.urgency))
+                    rv.setTextColor(R.id.hero_next_chip, ContextCompat.getColor(context, urgencyColorRes(nextUnpaid.urgency)))
+                } else {
+                    rv.setViewVisibility(R.id.hero_next_chip, View.GONE)
+                }
+
+                val pageCount = if (mode == WidgetKinds.MODE_STACK && subs.isNotEmpty()) {
+                    (subs.size + rowsPerPage - 1) / rowsPerPage
+                } else 1
+                val hint = when {
+                    mode == WidgetKinds.MODE_SCROLL -> "滑动查看全部"
+                    pageCount > 1 -> "上滑翻页 · 共${pageCount}页"
+                    else -> "续律 · 实时同步"
+                }
+                rv.setTextViewText(R.id.footer_hint, hint)
+            }
+        }
+
+        // Open App on clicking non-list chrome
+        val openAppIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val openAppPi = PendingIntent.getActivity(
+            context,
+            appWidgetId * 10,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        rv.setOnClickPendingIntent(R.id.widget_root, openAppPi)
+
+        // Bind RemoteViewsService to StackView (swipe-up page flip) or ListView (edge-aligned scroll fallback)
+        val serviceIntent = Intent(context, CadenceWidgetService::class.java).apply {
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            putExtra(CadenceWidgetService.EXTRA_KIND, kind)
+            putExtra(CadenceWidgetService.EXTRA_MODE, mode)
+            putExtra(CadenceWidgetService.EXTRA_ROWS_PER_PAGE, rowsPerPage)
+            // Unique URI so AppWidgetManager maintains distinct factories per widget config
+            data = Uri.parse("cadence://widget/$kind/$mode/$rowsPerPage/$appWidgetId")
+        }
+        @Suppress("DEPRECATION")
+        rv.setRemoteAdapter(adapterViewId, serviceIntent)
+        rv.setEmptyView(adapterViewId, R.id.widget_empty_view)
+
+        // PendingIntent template for interactive item clicks & direct manual-renew button taps
+        val templateIntent = Intent(context, WidgetActionReceiver::class.java).apply {
+            action = WidgetActionReceiver.ACTION_WIDGET_ITEM_CLICK
+        }
+        val templatePi = PendingIntent.getBroadcast(
+            context,
+            appWidgetId * 10 + 1,
+            templateIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+        )
+        rv.setPendingIntentTemplate(adapterViewId, templatePi)
+
+        manager.updateAppWidget(appWidgetId, rv)
+        manager.notifyAppWidgetViewDataChanged(appWidgetId, adapterViewId)
+    }
+
+    private fun updateProvider(
+        context: Context,
+        manager: AppWidgetManager,
+        receiverClass: Class<*>,
+        kind: String,
+        subs: List<EnrichedSubscription>
+    ) {
+        val ids = manager.getAppWidgetIds(ComponentName(context, receiverClass))
+        ids.forEach { id ->
+            updateSingle(context, manager, id, kind, subs)
+        }
     }
 }
+
+private data class WidgetLayoutSpec(
+    val mode: String,
+    val rowsPerPage: Int,
+    val layoutRes: Int,
+    val adapterViewId: Int
+)
 
 fun urgencyColorRes(urgency: UrgencyLevel): Int = when (urgency) {
     UrgencyLevel.URGENT -> R.color.widget_urgent
@@ -97,169 +194,43 @@ fun urgencyPillBgRes(urgency: UrgencyLevel): Int = when (urgency) {
     UrgencyLevel.CALM -> R.drawable.widget_pill_calm
 }
 
-@Composable
-fun WidgetServiceBadge(
-    sub: EnrichedSubscription,
-    sizeDp: Dp = 26.dp,
-    fontSizeSp: Int = 12
-) {
-    Box(
-        modifier = GlanceModifier
-            .size(sizeDp)
-            .background(Color(sub.entity.colorHex))
-            .cornerRadius(8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = sub.preset.badgeChar,
-            style = TextStyle(
-                color = ColorProvider(Color.White),
-                fontSize = fontSizeSp.sp,
-                fontWeight = FontWeight.Bold
-            ),
-            maxLines = 1
-        )
+fun bindUrgencyProgress(rv: RemoteViews, urgency: UrgencyLevel, elapsedRatio: Float) {
+    val pct = (elapsedRatio * 100f).roundToInt().coerceIn(4, 100)
+    rv.setViewVisibility(R.id.progress_urgent, if (urgency == UrgencyLevel.URGENT) View.VISIBLE else View.GONE)
+    rv.setViewVisibility(R.id.progress_soon, if (urgency == UrgencyLevel.SOON) View.VISIBLE else View.GONE)
+    rv.setViewVisibility(R.id.progress_calm, if (urgency == UrgencyLevel.CALM) View.VISIBLE else View.GONE)
+    val activeId = when (urgency) {
+        UrgencyLevel.URGENT -> R.id.progress_urgent
+        UrgencyLevel.SOON -> R.id.progress_soon
+        UrgencyLevel.CALM -> R.id.progress_calm
     }
+    rv.setProgressBar(activeId, 100, pct, false)
 }
 
-@Composable
-fun WidgetUrgencyOrRenewPill(sub: EnrichedSubscription) {
+fun bindActionPill(context: Context, rv: RemoteViews, sub: EnrichedSubscription) {
     if (sub.isManual) {
         val bgRes = if (sub.isManualRenewed) R.drawable.widget_pill_calm else R.drawable.widget_pill_action
-        val textColor = if (sub.isManualRenewed) ColorProvider(R.color.widget_calm) else ColorProvider(Color.White)
+        val textColor = if (sub.isManualRenewed) ContextCompat.getColor(context, R.color.widget_calm) else Color.WHITE
         val label = if (sub.isManualRenewed) "✓ 已续费" else "续费"
-        Box(
-            modifier = GlanceModifier
-                .background(ImageProvider(bgRes))
-                .padding(horizontal = 9.dp, vertical = 3.dp)
-                .clickable(
-                    actionRunCallback<ToggleManualRenewAction>(
-                        actionParametersOf(PARAM_SUB_ID to sub.entity.id)
-                    )
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = label,
-                style = TextStyle(
-                    color = textColor,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                maxLines = 1
-            )
-        }
+        rv.setInt(R.id.action_pill, "setBackgroundResource", bgRes)
+        rv.setTextColor(R.id.action_pill, textColor)
+        rv.setTextViewText(R.id.action_pill, label)
+        rv.setOnClickFillInIntent(
+            R.id.action_pill,
+            Intent().apply {
+                putExtra(WidgetActionReceiver.EXTRA_CMD, WidgetActionReceiver.CMD_TOGGLE_RENEW)
+                putExtra(WidgetActionReceiver.EXTRA_SUB_ID, sub.entity.id)
+            }
+        )
     } else {
-        Box(
-            modifier = GlanceModifier
-                .background(ImageProvider(urgencyPillBgRes(sub.urgency)))
-                .padding(horizontal = 8.dp, vertical = 3.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = sub.remainText,
-                style = TextStyle(
-                    color = ColorProvider(urgencyColorRes(sub.urgency)),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
-fun WidgetPageStepper(
-    currentPage: Int,
-    totalPages: Int,
-    widgetKind: String
-) {
-    if (totalPages <= 1) return
-
-    Row(
-        modifier = GlanceModifier
-            .background(ImageProvider(R.drawable.widget_bg_sub_surface))
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = GlanceModifier
-                .padding(horizontal = 6.dp, vertical = 2.dp)
-                .clickable(
-                    actionRunCallback<PageStepAction>(
-                        actionParametersOf(
-                            PARAM_PAGE_DELTA to -1,
-                            PARAM_PAGE_COUNT to totalPages,
-                            PARAM_WIDGET_KIND to widgetKind
-                        )
-                    )
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "▲",
-                style = TextStyle(
-                    color = ColorProvider(R.color.widget_ink_secondary),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                maxLines = 1
-            )
-        }
-
-        Spacer(modifier = GlanceModifier.width(2.dp))
-
-        Box(
-            modifier = GlanceModifier
-                .padding(horizontal = 3.dp, vertical = 2.dp)
-                .clickable(
-                    actionRunCallback<PageStepAction>(
-                        actionParametersOf(
-                            PARAM_PAGE_DELTA to 1,
-                            PARAM_PAGE_COUNT to totalPages,
-                            PARAM_WIDGET_KIND to widgetKind
-                        )
-                    )
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "${currentPage + 1}/$totalPages",
-                style = TextStyle(
-                    color = ColorProvider(R.color.widget_ink_primary),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                maxLines = 1
-            )
-        }
-
-        Spacer(modifier = GlanceModifier.width(2.dp))
-
-        Box(
-            modifier = GlanceModifier
-                .padding(horizontal = 6.dp, vertical = 2.dp)
-                .clickable(
-                    actionRunCallback<PageStepAction>(
-                        actionParametersOf(
-                            PARAM_PAGE_DELTA to 1,
-                            PARAM_PAGE_COUNT to totalPages,
-                            PARAM_WIDGET_KIND to widgetKind
-                        )
-                    )
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "▼",
-                style = TextStyle(
-                    color = ColorProvider(R.color.widget_ink_secondary),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                maxLines = 1
-            )
-        }
+        rv.setInt(R.id.action_pill, "setBackgroundResource", urgencyPillBgRes(sub.urgency))
+        rv.setTextColor(R.id.action_pill, ContextCompat.getColor(context, urgencyColorRes(sub.urgency)))
+        rv.setTextViewText(R.id.action_pill, sub.remainText)
+        rv.setOnClickFillInIntent(
+            R.id.action_pill,
+            Intent().apply {
+                putExtra(WidgetActionReceiver.EXTRA_CMD, WidgetActionReceiver.CMD_OPEN_APP)
+            }
+        )
     }
 }

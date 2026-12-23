@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Liquid Obsidian Dark Mode Widget Tokens -->
-    <color name="widget_surface">#E61C1B19</color>
+    <color name="widget_surface">#F21C1B19</color>
+    <color name="widget_surface_opaque">#FF1C1B19</color>
     <color name="widget_border">#2BFFFBF2</color>
-    <color name="widget_sub_surface">#14FFFFFF</color>
-    <color name="widget_divider">#18FFFFFF</color>
+    <color name="widget_sub_surface">#FF252421</color>
+    <color name="widget_divider">#1DFFFFFF</color>
     <color name="widget_ink_primary">#F5F2EB</color>
     <color name="widget_ink_secondary">#AEA79C</color>
     <color name="widget_ink_tertiary">#7D776D</color>
