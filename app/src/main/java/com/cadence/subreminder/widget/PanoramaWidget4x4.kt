@@ -12,6 +12,8 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.LinearProgressIndicator
+import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.itemsIndexed
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
@@ -55,7 +57,6 @@ private fun PanoramaWidget4x4Content(subs: List<EnrichedSubscription>) {
         .filter { it.daysLeft <= 7 && !it.isManualRenewed }
         .sumOf { it.priceCny }
     val nextUnpaid = subs.firstOrNull { !it.isManualRenewed } ?: subs.firstOrNull()
-    val top4 = subs.take(4)
 
     Box(
         modifier = GlanceModifier
@@ -65,7 +66,7 @@ private fun PanoramaWidget4x4Content(subs: List<EnrichedSubscription>) {
             .padding(15.dp)
     ) {
         Column(modifier = GlanceModifier.fillMaxSize()) {
-            // Top Hero Summary Card (Concentric Inner Surface)
+            // Sticky Top Hero Summary Card
             Row(
                 modifier = GlanceModifier
                     .fillMaxWidth()
@@ -124,24 +125,50 @@ private fun PanoramaWidget4x4Content(subs: List<EnrichedSubscription>) {
                 }
             }
 
-            Spacer(modifier = GlanceModifier.height(8.dp))
+            Spacer(modifier = GlanceModifier.height(6.dp))
 
-            // Middle 4 Rows
-            Column(modifier = GlanceModifier.defaultWeight().fillMaxWidth()) {
-                top4.forEachIndexed { idx, sub ->
-                    if (idx > 0) {
-                        Box(
-                            modifier = GlanceModifier
-                                .fillMaxWidth()
-                                .height(0.75.dp)
-                                .background(ColorProvider(R.color.widget_divider))
-                        ) {}
+            // Vertically scrollable list of ALL subscriptions
+            if (subs.isEmpty()) {
+                Box(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .defaultWeight(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "暂无生效订阅",
+                        style = TextStyle(
+                            color = ColorProvider(R.color.widget_ink_tertiary),
+                            fontSize = 12.sp
+                        )
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .defaultWeight()
+                ) {
+                    itemsIndexed(
+                        items = subs,
+                        itemId = { _, item -> item.entity.id }
+                    ) { idx, sub ->
+                        Column(modifier = GlanceModifier.fillMaxWidth()) {
+                            if (idx > 0) {
+                                Box(
+                                    modifier = GlanceModifier
+                                        .fillMaxWidth()
+                                        .height(0.75.dp)
+                                        .background(ColorProvider(R.color.widget_divider))
+                                ) {}
+                            }
+                            PanoramaRow(sub = sub)
+                        }
                     }
-                    PanoramaRow(sub = sub, modifier = GlanceModifier.defaultWeight())
                 }
             }
 
-            // Bottom Footer Strip
+            // Sticky Bottom Footer Strip
             Box(
                 modifier = GlanceModifier
                     .fillMaxWidth()
@@ -165,7 +192,7 @@ private fun PanoramaWidget4x4Content(subs: List<EnrichedSubscription>) {
                 )
                 Spacer(modifier = GlanceModifier.defaultWeight())
                 Text(
-                    text = "续律 · 实时同步",
+                    text = if (subs.size > 4) "上下滑动查看全部" else "续律 · 实时同步",
                     style = TextStyle(
                         color = ColorProvider(R.color.widget_ink_tertiary),
                         fontSize = 10.5.sp
@@ -178,10 +205,7 @@ private fun PanoramaWidget4x4Content(subs: List<EnrichedSubscription>) {
 }
 
 @Composable
-private fun PanoramaRow(
-    sub: EnrichedSubscription,
-    modifier: GlanceModifier = GlanceModifier
-) {
+private fun PanoramaRow(sub: EnrichedSubscription) {
     val metaText = if (sub.isManual && !sub.isManualRenewed) {
         "${CadenceFormat.formatMonthDay(sub.effectiveDueDate)} · ${sub.remainText}"
     } else {
@@ -189,7 +213,10 @@ private fun PanoramaRow(
     }
 
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .padding(vertical = 7.dp)
+            .clickable(actionStartActivity<MainActivity>()),
         verticalAlignment = Alignment.CenterVertically
     ) {
         WidgetServiceBadge(sub = sub, sizeDp = 27.dp, fontSizeSp = 12)

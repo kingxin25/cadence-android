@@ -2,9 +2,9 @@
 <resources>
     <string name="app_name">续律</string>
     <string name="widget_2x2_label">续律 · 2×2 聚焦胶囊</string>
-    <string name="widget_2x2_desc">锁定最紧急单一项订阅，0.5 秒扫读剩余天数、到期日与价格</string>
+    <string name="widget_2x2_desc">上下滑动翻页浏览全部订阅，聚焦大字号倒计时、到期日与原币种价格</string>
     <string name="widget_4x2_label">续律 · 4×2 紧凑清单</string>
-    <string name="widget_4x2_desc">展示近期 3 项续费流与 30 天待付 RMB 总额，支持手动项桌面直点续费</string>
+    <string name="widget_4x2_desc">顶栏汇总 30 天待付 RMB，列表支持上下滑动查看全部订阅并直点续费</string>
     <string name="widget_4x4_label">续律 · 4×4 全景月度总览</string>
-    <string name="widget_4x4_desc">月均支出 RMB 总览、近期 4 项订阅进度与年度预估仪表台</string>
+    <string name="widget_4x4_desc">月均支出 RMB 总览与年度预估，中间列表支持上下滑动查看全部订阅项目</string>
 </resources>
