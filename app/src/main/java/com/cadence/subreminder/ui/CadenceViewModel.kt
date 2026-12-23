@@ -8,6 +8,9 @@ import com.cadence.subreminder.data.EnrichedSubscription
 import com.cadence.subreminder.data.SubscriptionEntity
 import com.cadence.subreminder.data.SubscriptionRepository
 import com.cadence.subreminder.ui.theme.ThemeMode
+import com.cadence.subreminder.widget.WidgetInteractionMode
+import com.cadence.subreminder.widget.WidgetPrefs
+import com.cadence.subreminder.widget.WidgetRefreshHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +46,9 @@ class CadenceViewModel(application: Application) : AndroidViewModel(application)
     private val _themeMode = MutableStateFlow(ThemeMode.SYSTEM)
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
+    private val _widgetMode = MutableStateFlow(WidgetPrefs.getMode(application))
+    val widgetMode: StateFlow<WidgetInteractionMode> = _widgetMode.asStateFlow()
+
     private val _selectedCalDate = MutableStateFlow(LocalDate.now())
     val selectedCalDate: StateFlow<LocalDate> = _selectedCalDate.asStateFlow()
 
@@ -74,6 +80,15 @@ class CadenceViewModel(application: Application) : AndroidViewModel(application)
 
     fun cycleThemeMode(currentlyDark: Boolean) {
         _themeMode.value = if (currentlyDark) ThemeMode.LIGHT else ThemeMode.DARK
+    }
+
+    fun selectWidgetMode(mode: WidgetInteractionMode) {
+        _widgetMode.value = mode
+        WidgetPrefs.setMode(getApplication(), mode)
+        viewModelScope.launch {
+            WidgetRefreshHelper.updateAll(getApplication())
+            _toastMessage.value = "小组件已切换为「${mode.shortTitle}」，返回桌面即可体验"
+        }
     }
 
     fun selectCalDate(date: LocalDate) {

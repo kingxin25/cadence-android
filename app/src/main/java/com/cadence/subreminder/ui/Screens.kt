@@ -42,6 +42,7 @@ import com.cadence.subreminder.data.CurrencyUnit
 import com.cadence.subreminder.data.EnrichedSubscription
 import com.cadence.subreminder.data.UrgencyLevel
 import com.cadence.subreminder.ui.theme.LocalCadencePalette
+import com.cadence.subreminder.widget.WidgetInteractionMode
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.roundToInt
@@ -57,7 +58,9 @@ private val CATEGORY_COLORS = mapOf(
 fun SubscriptionListScreen(
     subs: List<EnrichedSubscription>,
     sortMode: SortMode,
+    widgetMode: WidgetInteractionMode,
     onSelectSort: (SortMode) -> Unit,
+    onSelectWidgetMode: (WidgetInteractionMode) -> Unit,
     onToggleTheme: () -> Unit,
     onAddClick: () -> Unit,
     onCardClick: (EnrichedSubscription) -> Unit,
@@ -214,6 +217,81 @@ fun SubscriptionListScreen(
                             valueColor = palette.inkPrimary
                         )
                     }
+                }
+            }
+        }
+
+        // Widget Interaction Mode Switcher (A / B / C live comparison on desktop!)
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = palette.card,
+                border = BorderStroke(1.dp, palette.hairline)
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "桌面小组件交互方案",
+                            color = palette.inkPrimary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "点击即实时生效",
+                            color = palette.accent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(palette.canvas)
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        WidgetInteractionMode.entries.forEach { mode ->
+                            val active = widgetMode == mode
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .clickable { onSelectWidgetMode(mode) },
+                                shape = RoundedCornerShape(9.dp),
+                                color = if (active) palette.elevated else Color.Transparent,
+                                shadowElevation = if (active) 1.5.dp else 0.dp
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = mode.shortTitle,
+                                        color = if (active) palette.accent else palette.inkSecondary,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = widgetMode.subtitle,
+                        color = palette.inkSecondary,
+                        fontSize = 11.sp
+                    )
                 }
             }
         }

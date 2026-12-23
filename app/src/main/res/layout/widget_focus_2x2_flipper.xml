@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_page_card">
+
+    <AdapterViewFlipper
+        android:id="@+id/widget_flipper_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:autoStart="false"
+        android:inAnimation="@animator/widget_flip_in_up"
+        android:loopViews="true"
+        android:outAnimation="@animator/widget_flip_out_up" />
+
+    <TextView
+        android:id="@+id/widget_empty_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:text="暂无生效订阅"
+        android:textColor="@color/widget_ink_tertiary"
+        android:textSize="12sp" />
+</FrameLayout>

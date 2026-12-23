@@ -120,6 +120,7 @@ private fun CadenceRootScreen(viewModel: CadenceViewModel) {
     val subs by viewModel.subscriptions.collectAsStateWithLifecycle()
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
     val sortMode by viewModel.sortMode.collectAsStateWithLifecycle()
+    val widgetMode by viewModel.widgetMode.collectAsStateWithLifecycle()
     val selectedCalDate by viewModel.selectedCalDate.collectAsStateWithLifecycle()
     val detailSubId by viewModel.detailSubId.collectAsStateWithLifecycle()
     val editorVisible by viewModel.editorVisible.collectAsStateWithLifecycle()
@@ -151,7 +152,9 @@ private fun CadenceRootScreen(viewModel: CadenceViewModel) {
                 AppTab.LIST -> SubscriptionListScreen(
                     subs = subs,
                     sortMode = sortMode,
+                    widgetMode = widgetMode,
                     onSelectSort = viewModel::selectSort,
+                    onSelectWidgetMode = viewModel::selectWidgetMode,
                     onToggleTheme = { viewModel.cycleThemeMode(palette.isDark) },
                     onAddClick = viewModel::openAddEditor,
                     onCardClick = { viewModel.openDetail(it.entity.id) },
