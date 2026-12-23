@@ -58,9 +58,7 @@
             android:id="@+id/widget_stack_view"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:clickColor="@android:color/transparent"
-            android:loopViews="true"
-            android:resOutColor="@android:color/transparent" />
+            android:loopViews="true" />
 
         <TextView
             android:id="@+id/widget_empty_view"
