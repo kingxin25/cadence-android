@@ -10,9 +10,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:autoStart="false"
-        android:inAnimation="@animator/widget_flip_in_up"
-        android:loopViews="true"
-        android:outAnimation="@animator/widget_flip_out_up" />
+        android:loopViews="true" />
 
     <TextView
         android:id="@+id/widget_empty_view"
