@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84?logo=android&logoColor=white" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/Kotlin-2.0.20-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.0" />
   <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
-  <img src="https://img.shields.io/badge/Desktop%20Widgets-Jetpack%20Glance%201.1-2A64F6" alt="Jetpack Glance" />
+  <img src="https://img.shields.io/badge/Desktop%20Widgets-StackView%20%2B%20RemoteCollectionItems-2A64F6" alt="Desktop Widgets" />
 </p>
 
 <p>
@@ -49,13 +49,13 @@
 
 ## 🧩 主打特性：三尺寸桌面小组件
 
-三款小组件基于 **Jetpack Glance 1.1** 原生构建，完整覆盖 **「订阅项目 · 到期时间 · 剩余时间 · 价格」** 四大刚需信息，数据与 App 实时同步：
+三款小组件基于 Android 原生 **整卡上滑翻页（`StackView`）+ Android 12+ `RemoteCollectionItems` 离线快照** 构建——不仅支持手指上滑整张卡片翻页（仅保留极简 `1/N` 页码），还具备**抗杀后台永不白板**特性，并在微件高度被压扁时自动降级为贴边防遮挡滚动条（`outsideOverlay`）：
 
 | 小组件规格 | 视觉定位 | 展示信息与交互亮点 |
 | :--- | :--- | :--- |
-| **`2×2` 聚焦胶囊** | 首页最醒目单点聚焦 | 锁定紧急订阅，大字号等宽倒计时 + 周期进度条 + 到期日 + 原币种价格；支持**上下滑动翻页**浏览全部订阅（含 `1/N` 页码），手动项支持桌面直点续费。 |
-| **`4×2` 紧凑清单** | 高频日常主力清单 | 顶栏固定汇总 **30 天内待付总额（RMB）**；下方列表支持**上下滑动**查看全部订阅，每行含紧迫度色条、到期日、剩余天数/续费按钮与价格。 |
-| **`4×4` 全景月度总览** | 免开 App 金融仪表台 | 顶部固定 **月均折算支出（RMB）** 与未来 7 天待付额，中部列表支持**上下滑动**浏览全部订阅进度，底部固定年度预估总支出。 |
+| **`2×2` 聚焦胶囊** | 首页最醒目单点聚焦 | 锁定单一项订阅，大字号等宽倒计时 + 周期进度条 + 到期日 + 原币种价格；支持**整卡上滑翻页**浏览全部订阅（含 `1/N` 页码胶囊），手动项支持桌面直点续费。 |
+| **`4×2` 紧凑清单** | 高频日常主力清单 | 连同顶栏「30 天待付 RMB + `1/N` 页码」**整卡上滑翻页**，每行含紧迫度色条、图标、到期日、剩余天数/续费按钮与价格；矮屏自动转贴边滚动。 |
+| **`4×4` 全景月度总览** | 免开 App 金融仪表台 | 包含月均折算支出（RMB）、未来 7 天待付额、订阅周期进度条、年度预估与 `1/N` 页码，**整卡上滑翻页**，手动项支持桌面直接一键续费。 |
 
 > **桌面直点闭环**：标记为「**手动续费**」的订阅在小组件上直接提供精致的 **`续费`** 按钮，轻点即可切换为松针绿 **`✓ 已续费`**，无需打开 App，同时自动扣减顶栏待付金额并同步刷新全部小组件。
 
@@ -124,13 +124,15 @@
 
 ## 📦 快速下载与安装 APK
 
-### 方式一：直接从 GitHub Actions 下载云端编译好的 APK（推荐）
-1. 点击仓库顶部的 **[Actions](https://github.com/kingxin25/cadence-android/actions/workflows/build-apk.yml)** 页面，进入最新一次绿色成功的 **`Build Cadence Android APK`** 构建记录。
-2. 滚动至页面底部的 **Artifacts** 区域，下载 **`Cadence-续律-Android-APK`** 压缩包。
-3. 解压后将 `release/app-release.apk` 传输到安卓手机（Android 8.0+）点击安装即可。
-4. 安装完成后，**长按手机桌面空白处 → 添加小组件 → 搜索「续律」**，即可拖出 `2×2`、`4×2`、`4×4` 三款小组件。
+### 方式一：直接从 GitHub Releases 一键下载（最方便 · 无需登录）
+1. 打开右侧 **[Releases · v1.0.0](https://github.com/kingxin25/cadence-android/releases/latest)**，直接点击下载 **`Cadence-v1.0.0.apk`** 到安卓手机（Android 8.0+）安装即可。
+2. 安装完成后，**长按手机桌面空白处 → 添加小组件 → 搜索「续律」**，即可拖出 `2×2`、`4×2`、`4×4` 三款桌面小组件。
 
-### 方式二：Android Studio 本地编译
+### 方式二：从 GitHub Actions 下载最新提交构建包
+1. 点击仓库顶部的 **[Actions](https://github.com/kingxin25/cadence-android/actions/workflows/build-apk.yml)**，进入最新绿色构建记录。
+2. 在页面底部 **Artifacts** 下载 **`Cadence-续律-Android-APK`**，解压后安装 `release/app-release.apk`。
+
+### 方式三：Android Studio 本地编译
 - 环境要求：Android Studio Ladybug (2024.2+) · JDK 17 · Gradle 8.7 · Android SDK 35
 - 使用 Android Studio 打开本仓库根目录，等待 Gradle 同步完成后直接点击 **Run** 部署到真机或模拟器。
 
@@ -153,10 +155,13 @@ android-cadence/
     │   ├── CadenceDatabase.kt      # Room 本地数据库单例
     │   └── SubscriptionRepository.kt # 仓库层 + 预置数据 + 变更自动刷新全部小组件
     ├── widget/
-    │   ├── WidgetCommon.kt         # Glance 公共组件与 ToggleManualRenewAction 桌面直点回调
-    │   ├── FocusWidget2x2.kt       # 2×2 聚焦胶囊小组件
-    │   ├── CompactWidget4x2.kt     # 4×2 紧凑清单小组件
-    │   └── PanoramaWidget4x4.kt    # 4×4 全景月度总览小组件
+    │   ├── WidgetCommon.kt         # 自适应布局决策 + Android 12+ RemoteCollectionItems 离线直出
+    │   ├── WidgetPageBuilder.kt    # 整卡页面与单行组件统一构建器
+    │   ├── CadenceWidgetService.kt # Android 8–11 RemoteViewsService 兼容层
+    │   ├── WidgetActionReceiver.kt # 桌面直点「续费 → ✓ 已续费」与打开 App 回调
+    │   ├── FocusWidget2x2.kt       # 2×2 聚焦胶囊小组件 Receiver
+    │   ├── CompactWidget4x2.kt     # 4×2 紧凑清单小组件 Receiver
+    │   └── PanoramaWidget4x4.kt    # 4×4 全景月度总览小组件 Receiver
     ├── ui/
     │   ├── theme/CadenceTheme.kt   # 暖纸浅色 & 液态深色主题色板
     │   ├── CadenceViewModel.kt     # 状态管理与增删改查逻辑
@@ -168,5 +173,5 @@ android-cadence/
 ```
 
 <div align="center">
-  <sub>Crafted with Kotlin, Jetpack Compose & Jetpack Glance · 续律 Cadence</sub>
+  <sub>Crafted with Kotlin, Jetpack Compose & Android AppWidgets · 续律 Cadence</sub>
 </div>
