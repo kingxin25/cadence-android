@@ -73,6 +73,7 @@ dependencies {
     // Jetpack Glance (Desktop App Widgets: 2x2, 4x2, 4x4)
     implementation("androidx.glance:glance-appwidget:1.1.0")
     implementation("androidx.glance:glance-material3:1.1.0")
+    implementation("androidx.datastore:datastore-preferences:1.1.1")
 
     // Room Database (Local Persistence)
     implementation("androidx.room:room-runtime:2.6.1")
