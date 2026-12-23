@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
@@ -50,8 +51,6 @@ object WidgetRefreshHelper {
         val spec = resolveLayoutSpec(kind, minH)
         val rv = RemoteViews(context.packageName, spec.layoutRes)
 
-        // Bind header/hero/footer only for ListView scroll-fallback layouts
-        // (In StackView mode, the entire card including header/hero/footer flips as one unit inside CadenceWidgetService)
         if (spec.mode == WidgetKinds.MODE_SCROLL) {
             when (kind) {
                 WidgetKinds.COMPACT -> {
@@ -96,18 +95,7 @@ object WidgetRefreshHelper {
         )
         rv.setOnClickPendingIntent(R.id.widget_root, openAppPi)
 
-        // Bind RemoteViewsService to StackView (whole-card swipe-up flip) or ListView (edge-aligned scroll fallback)
-        val serviceIntent = Intent(context, CadenceWidgetService::class.java).apply {
-            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-            putExtra(CadenceWidgetService.EXTRA_KIND, kind)
-            putExtra(CadenceWidgetService.EXTRA_MODE, spec.mode)
-            putExtra(CadenceWidgetService.EXTRA_ROWS_PER_PAGE, spec.rowsPerPage)
-            data = Uri.parse("cadence://widget/$kind/${spec.mode}/${spec.rowsPerPage}/$appWidgetId")
-        }
-        @Suppress("DEPRECATION")
-        rv.setRemoteAdapter(spec.adapterViewId, serviceIntent)
-        rv.setEmptyView(spec.adapterViewId, R.id.widget_empty_view)
-
+        // PendingIntent template for item clicks & direct manual-renew button taps
         val templateIntent = Intent(context, WidgetActionReceiver::class.java).apply {
             action = WidgetActionReceiver.ACTION_WIDGET_ITEM_CLICK
         }
@@ -118,9 +106,40 @@ object WidgetRefreshHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
         )
         rv.setPendingIntentTemplate(spec.adapterViewId, templatePi)
+        rv.setEmptyView(spec.adapterViewId, R.id.widget_empty_view)
 
-        manager.updateAppWidget(appWidgetId, rv)
-        manager.notifyAppWidgetViewDataChanged(appWidgetId, spec.adapterViewId)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Android 12+ RemoteCollectionItems: embeds all pages directly inside the launcher's RemoteViews!
+            // Completely immune to OEM background process kills / RemoteViewsService disconnection blanks!
+            val entries = WidgetPageBuilder.buildCollectionEntries(
+                context = context,
+                kind = kind,
+                mode = spec.mode,
+                rowsPerPage = spec.rowsPerPage,
+                subs = subs
+            )
+            val builder = RemoteViews.RemoteCollectionItems.Builder()
+                .setHasStableIds(true)
+                .setViewTypeCount(1)
+            entries.forEach { (itemId, itemRv) ->
+                builder.addItem(itemId, itemRv)
+            }
+            rv.setRemoteAdapter(spec.adapterViewId, builder.build())
+            manager.updateAppWidget(appWidgetId, rv)
+        } else {
+            // Android 8-11 legacy RemoteViewsService fallback
+            val serviceIntent = Intent(context, CadenceWidgetService::class.java).apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                putExtra(CadenceWidgetService.EXTRA_KIND, kind)
+                putExtra(CadenceWidgetService.EXTRA_MODE, spec.mode)
+                putExtra(CadenceWidgetService.EXTRA_ROWS_PER_PAGE, spec.rowsPerPage)
+                data = Uri.parse("cadence://widget/$kind/${spec.mode}/${spec.rowsPerPage}/$appWidgetId")
+            }
+            @Suppress("DEPRECATION")
+            rv.setRemoteAdapter(spec.adapterViewId, serviceIntent)
+            manager.updateAppWidget(appWidgetId, rv)
+            manager.notifyAppWidgetViewDataChanged(appWidgetId, spec.adapterViewId)
+        }
     }
 
     private fun resolveLayoutSpec(kind: String, minH: Int): WidgetLayoutSpec {
@@ -136,7 +155,6 @@ object WidgetRefreshHelper {
 
             WidgetKinds.COMPACT -> {
                 val h = if (minH > 0) minH else 190
-                // Account for ~10% StackView perspective band + compact header (~44dp); each row ~44dp
                 val usable = (h * 0.90f - 44f).toInt()
                 val fit = usable / 44
                 if (fit >= 2) {
@@ -148,7 +166,6 @@ object WidgetRefreshHelper {
 
             else -> {
                 val h = if (minH > 0) minH else 360
-                // Account for ~10% StackView perspective band + hero (~82dp) + footer (~32dp) + paddings (~26dp)
                 val usable = (h * 0.90f - 140f).toInt()
                 val fit = usable / 48
                 if (fit >= 2) {
