@@ -1,6 +1,5 @@
 package com.cadence.subreminder.widget
 
-import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.view.View
@@ -16,36 +15,28 @@ import kotlinx.coroutines.runBlocking
 class CadenceWidgetService : RemoteViewsService() {
 
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory {
-        val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val kind = intent.getStringExtra(EXTRA_KIND) ?: WidgetKinds.COMPACT
-        val mode = intent.getStringExtra(EXTRA_MODE) ?: WidgetKinds.MODE_SCROLL
+        val mode = intent.getStringExtra(EXTRA_MODE) ?: WidgetKinds.MODE_STACK
         val rowsPerPage = intent.getIntExtra(EXTRA_ROWS_PER_PAGE, 3).coerceAtLeast(1)
-        val layoutRes = intent.getIntExtra(EXTRA_LAYOUT_RES, 0)
-        return CadenceWidgetFactory(applicationContext, appWidgetId, kind, mode, rowsPerPage, layoutRes)
+        return CadenceWidgetFactory(applicationContext, kind, mode, rowsPerPage)
     }
 
     companion object {
         const val EXTRA_KIND = "extra_widget_kind"
         const val EXTRA_MODE = "extra_widget_mode"
         const val EXTRA_ROWS_PER_PAGE = "extra_rows_per_page"
-        const val EXTRA_LAYOUT_RES = "extra_layout_res"
     }
 }
 
 private class CadenceWidgetFactory(
     private val context: Context,
-    private val appWidgetId: Int,
     private val kind: String,
     private val mode: String,
-    private val rowsPerPage: Int,
-    private val layoutRes: Int
+    private val rowsPerPage: Int
 ) : RemoteViewsService.RemoteViewsFactory {
 
     private var subs: List<EnrichedSubscription> = emptyList()
     private var pages: List<List<EnrichedSubscription>> = emptyList()
-
-    private val isPagedMode: Boolean
-        get() = mode == WidgetKinds.MODE_STACK || mode == WidgetKinds.MODE_FLIPPER
 
     override fun onCreate() {
         reload()
@@ -59,7 +50,7 @@ private class CadenceWidgetFactory(
         subs = runBlocking {
             runCatching { SubscriptionRepository(context).getEnrichedNow() }.getOrDefault(emptyList())
         }
-        pages = if (isPagedMode && kind != WidgetKinds.FOCUS) {
+        pages = if (mode == WidgetKinds.MODE_STACK && kind != WidgetKinds.FOCUS) {
             subs.chunked(rowsPerPage)
         } else {
             emptyList()
@@ -74,21 +65,15 @@ private class CadenceWidgetFactory(
     override fun getCount(): Int = when {
         subs.isEmpty() -> 0
         kind == WidgetKinds.FOCUS -> subs.size
-        isPagedMode -> pages.size
+        mode == WidgetKinds.MODE_STACK -> pages.size
         else -> subs.size
     }
 
     private fun emptyFallbackView(): RemoteViews =
-        RemoteViews(context.packageName, R.layout.widget_item_stack_page)
+        RemoteViews(context.packageName, R.layout.widget_item_focus_card)
 
     private fun openAppFillIntent(): Intent = Intent().apply {
         putExtra(WidgetActionReceiver.EXTRA_CMD, WidgetActionReceiver.CMD_OPEN_APP)
-    }
-
-    private fun flipNextFillIntent(): Intent = Intent().apply {
-        putExtra(WidgetActionReceiver.EXTRA_CMD, WidgetActionReceiver.CMD_FLIP_NEXT)
-        putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-        putExtra(WidgetActionReceiver.EXTRA_LAYOUT_RES, layoutRes)
     }
 
     override fun getViewAt(position: Int): RemoteViews {
@@ -98,19 +83,24 @@ private class CadenceWidgetFactory(
                 buildFocusCard(sub, position + 1, subs.size)
             }
 
-            isPagedMode -> {
+            mode == WidgetKinds.MODE_STACK && kind == WidgetKinds.COMPACT -> {
                 val pageItems = pages.getOrNull(position) ?: return emptyFallbackView()
-                buildPagedCard(pageItems, position + 1, pages.size)
+                buildCompactWholePage(pageItems, position + 1, pages.size)
+            }
+
+            mode == WidgetKinds.MODE_STACK && kind == WidgetKinds.PANORAMA -> {
+                val pageItems = pages.getOrNull(position) ?: return emptyFallbackView()
+                buildPanoramaWholePage(pageItems, position + 1, pages.size)
             }
 
             kind == WidgetKinds.COMPACT -> {
                 val sub = subs.getOrNull(position) ?: return emptyFallbackView()
-                buildCompactRow(sub, showDivider = position > 0, rowTapIntent = openAppFillIntent())
+                buildCompactRow(sub, showDivider = position > 0)
             }
 
             else -> {
                 val sub = subs.getOrNull(position) ?: return emptyFallbackView()
-                buildPanoramaRow(sub, showDivider = position > 0, rowTapIntent = openAppFillIntent())
+                buildPanoramaRow(sub, showDivider = position > 0)
             }
         }
     }
@@ -121,18 +111,9 @@ private class CadenceWidgetFactory(
         totalPages: Int
     ): RemoteViews {
         val rv = RemoteViews(context.packageName, R.layout.widget_item_focus_card)
-        val bodyTapIntent = if (mode == WidgetKinds.MODE_FLIPPER && totalPages > 1) {
-            flipNextFillIntent()
-        } else {
-            openAppFillIntent()
-        }
-
         rv.setInt(R.id.badge_bg, "setColorFilter", sub.entity.colorHex.toInt())
         rv.setTextViewText(R.id.badge_text, sub.preset.badgeChar)
-        // Badge always opens the App cleanly even in Flipper mode
-        rv.setOnClickFillInIntent(R.id.badge_text, openAppFillIntent())
-
-        bindActionPill(context, rv, sub, bodyTapIntent)
+        bindActionPill(context, rv, sub)
 
         val heroNum = when {
             sub.isManualRenewed -> "✓"
@@ -150,8 +131,7 @@ private class CadenceWidgetFactory(
 
         if (totalPages > 1) {
             rv.setViewVisibility(R.id.page_index_label, View.VISIBLE)
-            val suffix = if (mode == WidgetKinds.MODE_FLIPPER) " · 轻点翻页" else ""
-            rv.setTextViewText(R.id.page_index_label, "$pageIdx/$totalPages$suffix")
+            rv.setTextViewText(R.id.page_index_label, "$pageIdx/$totalPages")
         } else {
             rv.setViewVisibility(R.id.page_index_label, View.GONE)
         }
@@ -163,51 +143,79 @@ private class CadenceWidgetFactory(
         rv.setTextViewText(R.id.sub_due, dueStr)
         rv.setTextViewText(R.id.sub_price, CadenceFormat.formatMoney(sub.entity.price, sub.currency, sub.cycle.shortUnit))
 
-        rv.setOnClickFillInIntent(R.id.focus_card_root, bodyTapIntent)
+        rv.setOnClickFillInIntent(R.id.focus_card_root, openAppFillIntent())
         return rv
     }
 
-    private fun buildPagedCard(
+    private fun buildCompactWholePage(
         pageItems: List<EnrichedSubscription>,
         pageIdx: Int,
         totalPages: Int
     ): RemoteViews {
-        val pageRv = RemoteViews(context.packageName, R.layout.widget_item_stack_page)
-        pageRv.removeAllViews(R.id.page_rows_container)
+        val pageRv = RemoteViews(context.packageName, R.layout.widget_item_compact_page)
+        val next30Rmb = subs.filter { it.daysLeft <= 30 && !it.isManualRenewed }.sumOf { it.priceCny }
 
-        val defaultTap = if (mode == WidgetKinds.MODE_FLIPPER && totalPages > 1) {
-            flipNextFillIntent()
-        } else {
-            openAppFillIntent()
-        }
-
-        pageItems.forEachIndexed { idx, sub ->
-            val rowRv = if (kind == WidgetKinds.COMPACT) {
-                buildCompactRow(sub, showDivider = idx > 0, rowTapIntent = defaultTap)
-            } else {
-                buildPanoramaRow(sub, showDivider = idx > 0, rowTapIntent = defaultTap)
-            }
-            pageRv.addView(R.id.page_rows_container, rowRv)
-        }
+        pageRv.setTextViewText(R.id.header_title, "近期续费 · ${subs.size}项")
+        pageRv.setTextViewText(R.id.header_summary, "30天待付 ${CadenceFormat.formatRmb(next30Rmb)}")
 
         if (totalPages > 1) {
             pageRv.setViewVisibility(R.id.page_indicator, View.VISIBLE)
-            val hint = if (mode == WidgetKinds.MODE_FLIPPER) "轻点翻页" else "上滑翻页"
-            pageRv.setTextViewText(R.id.page_indicator, "$pageIdx / $totalPages · $hint")
-            pageRv.setOnClickFillInIntent(R.id.page_indicator, defaultTap)
+            pageRv.setTextViewText(R.id.page_indicator, "$pageIdx/$totalPages")
         } else {
             pageRv.setViewVisibility(R.id.page_indicator, View.GONE)
         }
 
-        pageRv.setOnClickFillInIntent(R.id.stack_page_root, defaultTap)
+        pageRv.removeAllViews(R.id.page_rows_container)
+        pageItems.forEachIndexed { idx, sub ->
+            pageRv.addView(R.id.page_rows_container, buildCompactRow(sub, showDivider = idx > 0))
+        }
+
+        pageRv.setOnClickFillInIntent(R.id.stack_page_root, openAppFillIntent())
         return pageRv
     }
 
-    private fun buildCompactRow(
-        sub: EnrichedSubscription,
-        showDivider: Boolean,
-        rowTapIntent: Intent
+    private fun buildPanoramaWholePage(
+        pageItems: List<EnrichedSubscription>,
+        pageIdx: Int,
+        totalPages: Int
     ): RemoteViews {
+        val pageRv = RemoteViews(context.packageName, R.layout.widget_item_panorama_page)
+        val monthlyAvgRmb = subs.sumOf { it.monthlyNormCny }
+        val yearlyEstRmb = monthlyAvgRmb * 12.0
+        val next7Rmb = subs.filter { it.daysLeft <= 7 && !it.isManualRenewed }.sumOf { it.priceCny }
+        val nextUnpaid = subs.firstOrNull { !it.isManualRenewed } ?: subs.firstOrNull()
+
+        pageRv.setTextViewText(R.id.hero_eyebrow, "月均订阅支出 (RMB) · ${subs.size} 项生效")
+        pageRv.setTextViewText(R.id.hero_monthly, "${CadenceFormat.formatRmb(monthlyAvgRmb)}/月")
+        pageRv.setTextViewText(R.id.hero_next7, "未来 7 天待付 ${CadenceFormat.formatRmb(next7Rmb)}")
+        pageRv.setTextViewText(R.id.footer_yearly, "年度预估 ${CadenceFormat.formatRmbInt(yearlyEstRmb)}")
+
+        if (nextUnpaid != null) {
+            pageRv.setViewVisibility(R.id.hero_next_chip, View.VISIBLE)
+            pageRv.setTextViewText(R.id.hero_next_chip, "最近：${nextUnpaid.remainText}")
+            pageRv.setInt(R.id.hero_next_chip, "setBackgroundResource", urgencyPillBgRes(nextUnpaid.urgency))
+            pageRv.setTextColor(R.id.hero_next_chip, ContextCompat.getColor(context, urgencyColorRes(nextUnpaid.urgency)))
+        } else {
+            pageRv.setViewVisibility(R.id.hero_next_chip, View.GONE)
+        }
+
+        if (totalPages > 1) {
+            pageRv.setViewVisibility(R.id.page_indicator, View.VISIBLE)
+            pageRv.setTextViewText(R.id.page_indicator, "$pageIdx/$totalPages")
+        } else {
+            pageRv.setViewVisibility(R.id.page_indicator, View.GONE)
+        }
+
+        pageRv.removeAllViews(R.id.page_rows_container)
+        pageItems.forEachIndexed { idx, sub ->
+            pageRv.addView(R.id.page_rows_container, buildPanoramaRow(sub, showDivider = idx > 0))
+        }
+
+        pageRv.setOnClickFillInIntent(R.id.stack_page_root, openAppFillIntent())
+        return pageRv
+    }
+
+    private fun buildCompactRow(sub: EnrichedSubscription, showDivider: Boolean): RemoteViews {
         val rv = RemoteViews(context.packageName, R.layout.widget_item_compact_row)
         rv.setViewVisibility(R.id.row_divider, if (showDivider) View.VISIBLE else View.GONE)
         rv.setInt(R.id.urgency_bar, "setColorFilter", ContextCompat.getColor(context, urgencyColorRes(sub.urgency)))
@@ -222,18 +230,13 @@ private class CadenceWidgetFactory(
             "${CadenceFormat.formatMonthDay(sub.effectiveDueDate)} · ${sub.cycle.label}"
         }
         rv.setTextViewText(R.id.sub_meta, meta)
-        bindActionPill(context, rv, sub, rowTapIntent)
+        bindActionPill(context, rv, sub)
         rv.setTextViewText(R.id.sub_price, CadenceFormat.formatMoney(sub.entity.price, sub.currency))
-
-        rv.setOnClickFillInIntent(R.id.row_root, rowTapIntent)
+        rv.setOnClickFillInIntent(R.id.row_root, openAppFillIntent())
         return rv
     }
 
-    private fun buildPanoramaRow(
-        sub: EnrichedSubscription,
-        showDivider: Boolean,
-        rowTapIntent: Intent
-    ): RemoteViews {
+    private fun buildPanoramaRow(sub: EnrichedSubscription, showDivider: Boolean): RemoteViews {
         val rv = RemoteViews(context.packageName, R.layout.widget_item_panorama_row)
         rv.setViewVisibility(R.id.row_divider, if (showDivider) View.VISIBLE else View.GONE)
         rv.setInt(R.id.badge_bg, "setColorFilter", sub.entity.colorHex.toInt())
@@ -247,10 +250,9 @@ private class CadenceWidgetFactory(
         }
         rv.setTextViewText(R.id.sub_meta, meta)
         bindUrgencyProgress(rv, sub.urgency, sub.elapsedRatio)
-        bindActionPill(context, rv, sub, rowTapIntent)
+        bindActionPill(context, rv, sub)
         rv.setTextViewText(R.id.sub_price, CadenceFormat.formatMoney(sub.entity.price, sub.currency))
-
-        rv.setOnClickFillInIntent(R.id.row_root, rowTapIntent)
+        rv.setOnClickFillInIntent(R.id.row_root, openAppFillIntent())
         return rv
     }
 
@@ -260,7 +262,7 @@ private class CadenceWidgetFactory(
 
     override fun getItemId(position: Int): Long = when {
         kind == WidgetKinds.FOCUS -> subs.getOrNull(position)?.entity?.id ?: position.toLong()
-        isPagedMode -> position.toLong()
+        mode == WidgetKinds.MODE_STACK -> position.toLong()
         else -> subs.getOrNull(position)?.entity?.id ?: position.toLong()
     }
 

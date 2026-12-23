@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Liquid Obsidian Dark Mode Widget Tokens -->
+    <!-- Liquid Obsidian Dark Mode Widget Tokens (Luminous rim for foreground pop) -->
     <color name="widget_surface">#F21C1B19</color>
-    <color name="widget_surface_opaque">#FF1C1B19</color>
+    <color name="widget_surface_opaque">#FF24221F</color>
+    <color name="widget_card_shadow">#70000000</color>
+    <color name="widget_card_stroke">#38FFFBF2</color>
     <color name="widget_border">#2BFFFBF2</color>
-    <color name="widget_sub_surface">#FF252421</color>
+    <color name="widget_sub_surface">#FF2D2B27</color>
+    <color name="widget_page_pill_bg">#1EFFFFFF</color>
     <color name="widget_divider">#1DFFFFFF</color>
-    <color name="widget_ink_primary">#F5F2EB</color>
-    <color name="widget_ink_secondary">#AEA79C</color>
-    <color name="widget_ink_tertiary">#7D776D</color>
+    <color name="widget_ink_primary">#F8F5EE</color>
+    <color name="widget_ink_secondary">#B5AEA3</color>
+    <color name="widget_ink_tertiary">#827B70</color>
 
     <color name="widget_accent">#538BFF</color>
     <color name="widget_urgent">#FF6B55</color>

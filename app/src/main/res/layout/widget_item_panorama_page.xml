@@ -1,25 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_root"
+    android:id="@+id/stack_page_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_bg_surface"
+    android:background="@drawable/widget_bg_page_card"
     android:orientation="vertical"
-    android:paddingTop="14dp"
-    android:paddingBottom="11dp">
+    android:paddingTop="13dp"
+    android:paddingBottom="10dp">
 
+    <!-- Whole-Card Hero Summary (flips cleanly with the page) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="15dp"
-        android:layout_marginEnd="15dp"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="14dp"
         android:background="@drawable/widget_bg_sub_surface"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="13dp"
-        android:paddingTop="10dp"
+        android:paddingTop="9dp"
         android:paddingEnd="13dp"
-        android:paddingBottom="10dp">
+        android:paddingBottom="9dp">
 
         <LinearLayout
             android:layout_width="0dp"
@@ -44,7 +45,7 @@
                 android:maxLines="1"
                 android:text="¥0/月"
                 android:textColor="@color/widget_ink_primary"
-                android:textSize="22sp"
+                android:textSize="23sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -74,46 +75,32 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Flat Full-Page AdapterViewFlipper (Zero 3D Stacking, Smooth Slide-Up Animation) -->
-    <FrameLayout
+    <!-- Subscription Rows for this Page -->
+    <LinearLayout
+        android:id="@+id/page_rows_container"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="6dp"
-        android:layout_weight="1">
+        android:layout_marginTop="5dp"
+        android:layout_weight="1"
+        android:orientation="vertical" />
 
-        <AdapterViewFlipper
-            android:id="@+id/widget_flipper_view"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:autoStart="false"
-            android:loopViews="true" />
-
-        <TextView
-            android:id="@+id/widget_empty_view"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:gravity="center"
-            android:text="暂无生效订阅"
-            android:textColor="@color/widget_ink_tertiary"
-            android:textSize="12sp" />
-    </FrameLayout>
-
+    <!-- Footer with Yearly Estimate + Clean Page Number (1/2 only) -->
     <ImageView
         android:layout_width="match_parent"
         android:layout_height="0.75dp"
-        android:layout_marginStart="15dp"
-        android:layout_marginEnd="15dp"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="14dp"
         android:background="@color/widget_divider"
         android:contentDescription="@null" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="7dp"
+        android:layout_marginTop="6dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="15dp"
-        android:paddingEnd="15dp">
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp">
 
         <TextView
             android:id="@+id/footer_yearly"
@@ -123,16 +110,22 @@
             android:maxLines="1"
             android:text="年度预估 ¥0"
             android:textColor="@color/widget_ink_secondary"
-            android:textSize="11sp"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/footer_hint"
+            android:id="@+id/page_indicator"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:background="@drawable/widget_pill_page"
             android:maxLines="1"
-            android:text="轻点翻页"
-            android:textColor="@color/widget_ink_tertiary"
-            android:textSize="10.5sp" />
+            android:paddingStart="7dp"
+            android:paddingTop="1.5dp"
+            android:paddingEnd="7dp"
+            android:paddingBottom="1.5dp"
+            android:text="1/2"
+            android:textColor="@color/widget_ink_secondary"
+            android:textSize="10sp"
+            android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>
