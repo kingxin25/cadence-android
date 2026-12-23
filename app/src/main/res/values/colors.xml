@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Warm Paper Light Mode Widget Tokens -->
+    <color name="widget_surface">#EBFDFBF7</color>
+    <color name="widget_border">#CCFFFFFF</color>
+    <color name="widget_sub_surface">#CCF1EDE4</color>
+    <color name="widget_divider">#141C1A17</color>
+    <color name="widget_ink_primary">#1C1A17</color>
+    <color name="widget_ink_secondary">#655F55</color>
+    <color name="widget_ink_tertiary">#938B7F</color>
+
+    <color name="widget_accent">#2A64F6</color>
+    <color name="widget_urgent">#DC4B36</color>
+    <color name="widget_urgent_bg">#1FDC4B36</color>
+    <color name="widget_soon">#C97D12</color>
+    <color name="widget_soon_bg">#20C97D12</color>
+    <color name="widget_calm">#26845F</color>
+    <color name="widget_calm_bg">#1D26845F</color>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle outer track ring -->
+    <path
+        android:pathData="M54,30 A24,24 0 1,1 53.99,30 Z"
+        android:strokeWidth="6.2"
+        android:strokeColor="#4DFFFFFF"
+        android:fillColor="#00000000" />
+    <!-- Crisp Cadence open rhythm arc -->
+    <path
+        android:pathData="M54,30 A24,24 0 1,1 33.2,66"
+        android:strokeWidth="6.8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+    <!-- Center pulse dot -->
+    <path
+        android:pathData="M54,47.5 A6.5,6.5 0 1,1 53.99,47.5 Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>
