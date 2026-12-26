@@ -3,6 +3,10 @@
 
     <!-- Android 13+ local notification permission for expiration reminders -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Self-heal widgets after phone reboot -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- One-tap prompt to exempt from Samsung One UI / Android aggressive battery sleep -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
         android:name=".CadenceApp"
@@ -24,7 +28,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Widget 1: 2x2 聚焦胶囊 (Swipe-up StackView paging + edge-aligned scroll fallback) -->
+        <!-- Widget 1: 2x2 聚焦胶囊 -->
         <receiver
             android:name=".widget.FocusWidget2x2Receiver"
             android:exported="true"
@@ -37,7 +41,7 @@
                 android:resource="@xml/widget_focus_2x2_info" />
         </receiver>
 
-        <!-- Widget 2: 4x2 紧凑清单 (Swipe-up StackView paging + edge-aligned scroll fallback) -->
+        <!-- Widget 2: 4x2 紧凑清单 -->
         <receiver
             android:name=".widget.CompactWidget4x2Receiver"
             android:exported="true"
@@ -50,7 +54,7 @@
                 android:resource="@xml/widget_compact_4x2_info" />
         </receiver>
 
-        <!-- Widget 3: 4x4 全景月度总览 (Swipe-up StackView paging + edge-aligned scroll fallback) -->
+        <!-- Widget 3: 4x4 全景月度总览 -->
         <receiver
             android:name=".widget.PanoramaWidget4x4Receiver"
             android:exported="true"
@@ -63,16 +67,31 @@
                 android:resource="@xml/widget_panorama_4x4_info" />
         </receiver>
 
-        <!-- RemoteViewsService powering StackView upward page-flipping & ListView fallback -->
+        <!-- Legacy RemoteViewsService fallback for Android 8-11 -->
         <service
             android:name=".widget.CadenceWidgetService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
 
-        <!-- Interactive click / manual-renew handler for widget items -->
+        <!-- Interactive click / manual-renew / tap-to-recover handler -->
         <receiver
             android:name=".widget.WidgetActionReceiver"
             android:exported="false" />
+
+        <!-- Multi-channel self-healing receiver (boot, update, date/time rollover, 30-min alarm) -->
+        <receiver
+            android:name=".widget.WidgetSelfHealReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="com.cadence.subreminder.ACTION_PERIODIC_WIDGET_SYNC" />
+            </intent-filter>
+        </receiver>
 
     </application>
 

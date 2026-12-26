@@ -1,9 +1,13 @@
 package com.cadence.subreminder
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -96,9 +100,34 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                CadenceRootScreen(viewModel = viewModel)
+                CadenceRootScreen(
+                    viewModel = viewModel,
+                    onRequestBatteryUnrestricted = { requestIgnoreBatteryOptimizations() },
+                    onOpenAppSettings = { openAppBatterySettings() }
+                )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.onAppResumed()
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun requestIgnoreBatteryOptimizations() {
+        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+            data = Uri.parse("package:$packageName")
+        }
+        runCatching { startActivity(intent) }
+            .onFailure { openAppBatterySettings() }
+    }
+
+    private fun openAppBatterySettings() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.parse("package:$packageName")
+        }
+        runCatching { startActivity(intent) }
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -115,11 +144,16 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun CadenceRootScreen(viewModel: CadenceViewModel) {
+private fun CadenceRootScreen(
+    viewModel: CadenceViewModel,
+    onRequestBatteryUnrestricted: () -> Unit,
+    onOpenAppSettings: () -> Unit
+) {
     val palette = LocalCadencePalette.current
     val subs by viewModel.subscriptions.collectAsStateWithLifecycle()
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
     val sortMode by viewModel.sortMode.collectAsStateWithLifecycle()
+    val isBatteryUnrestricted by viewModel.isBatteryUnrestricted.collectAsStateWithLifecycle()
     val selectedCalDate by viewModel.selectedCalDate.collectAsStateWithLifecycle()
     val detailSubId by viewModel.detailSubId.collectAsStateWithLifecycle()
     val editorVisible by viewModel.editorVisible.collectAsStateWithLifecycle()
@@ -151,7 +185,11 @@ private fun CadenceRootScreen(viewModel: CadenceViewModel) {
                 AppTab.LIST -> SubscriptionListScreen(
                     subs = subs,
                     sortMode = sortMode,
+                    isBatteryUnrestricted = isBatteryUnrestricted,
                     onSelectSort = viewModel::selectSort,
+                    onRequestBatteryUnrestricted = onRequestBatteryUnrestricted,
+                    onOpenAppSettings = onOpenAppSettings,
+                    onRefreshWidgets = viewModel::forceRefreshWidgets,
                     onToggleTheme = { viewModel.cycleThemeMode(palette.isDark) },
                     onAddClick = viewModel::openAddEditor,
                     onCardClick = { viewModel.openDetail(it.entity.id) },

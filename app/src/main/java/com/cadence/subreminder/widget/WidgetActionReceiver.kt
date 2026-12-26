@@ -15,13 +15,35 @@ class WidgetActionReceiver : BroadcastReceiver() {
         if (intent.action != ACTION_WIDGET_ITEM_CLICK) return
 
         val cmd = intent.getStringExtra(EXTRA_CMD) ?: CMD_OPEN_APP
-        if (cmd == CMD_TOGGLE_RENEW) {
-            val subId = intent.getLongExtra(EXTRA_SUB_ID, -1L)
-            if (subId > 0L) {
+        val appCtx = context.applicationContext
+
+        when (cmd) {
+            CMD_TOGGLE_RENEW -> {
+                val subId = intent.getLongExtra(EXTRA_SUB_ID, -1L)
+                if (subId > 0L) {
+                    val pending = goAsync()
+                    CoroutineScope(Dispatchers.IO).launch {
+                        try {
+                            SubscriptionRepository(appCtx).toggleManualRenew(subId)
+                            WidgetSelfHealReceiver.scheduleNextSync(appCtx)
+                        } finally {
+                            pending.finish()
+                        }
+                    }
+                    return
+                }
+            }
+
+            CMD_FORCE_REFRESH -> {
                 val pending = goAsync()
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
-                        SubscriptionRepository(context.applicationContext).toggleManualRenew(subId)
+                        val subs = SubscriptionRepository(appCtx).getEnrichedNow()
+                        WidgetRefreshHelper.updateAll(appCtx)
+                        WidgetSelfHealReceiver.scheduleNextSync(appCtx)
+                        if (subs.isEmpty()) {
+                            launchApp(appCtx)
+                        }
                     } finally {
                         pending.finish()
                     }
@@ -30,6 +52,10 @@ class WidgetActionReceiver : BroadcastReceiver() {
             }
         }
 
+        launchApp(appCtx)
+    }
+
+    private fun launchApp(context: Context) {
         val launch = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -42,5 +68,6 @@ class WidgetActionReceiver : BroadcastReceiver() {
         const val EXTRA_SUB_ID = "extra_sub_id"
         const val CMD_OPEN_APP = "open_app"
         const val CMD_TOGGLE_RENEW = "toggle_renew"
+        const val CMD_FORCE_REFRESH = "force_refresh"
     }
 }

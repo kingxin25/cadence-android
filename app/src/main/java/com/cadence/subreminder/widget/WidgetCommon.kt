@@ -108,6 +108,19 @@ object WidgetRefreshHelper {
         rv.setPendingIntentTemplate(spec.adapterViewId, templatePi)
         rv.setEmptyView(spec.adapterViewId, R.id.widget_empty_view)
 
+        // Tap-to-recover on empty/fallback card so even after an aggressive launcher cache wipe, one tap heals all pages!
+        val recoverIntent = Intent(context, WidgetActionReceiver::class.java).apply {
+            action = WidgetActionReceiver.ACTION_WIDGET_ITEM_CLICK
+            putExtra(WidgetActionReceiver.EXTRA_CMD, WidgetActionReceiver.CMD_FORCE_REFRESH)
+        }
+        val recoverPi = PendingIntent.getBroadcast(
+            context,
+            appWidgetId * 10 + 2,
+            recoverIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        rv.setOnClickPendingIntent(R.id.widget_empty_view, recoverPi)
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             // Android 12+ RemoteCollectionItems: embeds all pages directly inside the launcher's RemoteViews!
             // Completely immune to OEM background process kills / RemoteViewsService disconnection blanks!

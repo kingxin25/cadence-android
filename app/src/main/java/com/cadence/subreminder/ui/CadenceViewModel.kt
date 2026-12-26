@@ -1,6 +1,8 @@
 package com.cadence.subreminder.ui
 
 import android.app.Application
+import android.content.Context
+import android.os.PowerManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.cadence.subreminder.data.CadenceFormat
@@ -8,6 +10,8 @@ import com.cadence.subreminder.data.EnrichedSubscription
 import com.cadence.subreminder.data.SubscriptionEntity
 import com.cadence.subreminder.data.SubscriptionRepository
 import com.cadence.subreminder.ui.theme.ThemeMode
+import com.cadence.subreminder.widget.WidgetRefreshHelper
+import com.cadence.subreminder.widget.WidgetSelfHealReceiver
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -58,9 +62,40 @@ class CadenceViewModel(application: Application) : AndroidViewModel(application)
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
 
+    private val _isBatteryUnrestricted = MutableStateFlow(checkBatteryUnrestricted(application))
+    val isBatteryUnrestricted: StateFlow<Boolean> = _isBatteryUnrestricted.asStateFlow()
+
     init {
         viewModelScope.launch {
             repository.ensureSeeded()
+        }
+    }
+
+    private fun checkBatteryUnrestricted(context: Context): Boolean {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
+        return pm.isIgnoringBatteryOptimizations(context.packageName)
+    }
+
+    fun onAppResumed() {
+        val app = getApplication<Application>()
+        val prev = _isBatteryUnrestricted.value
+        val now = checkBatteryUnrestricted(app)
+        _isBatteryUnrestricted.value = now
+        WidgetSelfHealReceiver.scheduleNextSync(app)
+        viewModelScope.launch {
+            runCatching { WidgetRefreshHelper.updateAll(app) }
+            if (!prev && now) {
+                _toastMessage.value = "✓ 已开启「电池不受限制」，小组件已同步刷新"
+            }
+        }
+    }
+
+    fun forceRefreshWidgets() {
+        val app = getApplication<Application>()
+        WidgetSelfHealReceiver.scheduleNextSync(app)
+        viewModelScope.launch {
+            runCatching { WidgetRefreshHelper.updateAll(app) }
+            _toastMessage.value = "已同步刷新全部桌面小组件"
         }
     }
 

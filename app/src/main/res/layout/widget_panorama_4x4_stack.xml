@@ -17,7 +17,8 @@
         android:layout_height="match_parent"
         android:background="@drawable/widget_bg_page_card"
         android:gravity="center"
-        android:text="暂无生效订阅"
-        android:textColor="@color/widget_ink_tertiary"
+        android:padding="12dp"
+        android:text="续律 · 轻点恢复订阅卡片"
+        android:textColor="@color/widget_ink_secondary"
         android:textSize="12sp" />
 </FrameLayout>

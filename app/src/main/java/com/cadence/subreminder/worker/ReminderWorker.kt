@@ -21,6 +21,7 @@ import com.cadence.subreminder.R
 import com.cadence.subreminder.data.CadenceFormat
 import com.cadence.subreminder.data.SubscriptionRepository
 import com.cadence.subreminder.widget.WidgetRefreshHelper
+import com.cadence.subreminder.widget.WidgetSelfHealReceiver
 import java.util.concurrent.TimeUnit
 
 class ReminderWorker(
@@ -32,8 +33,9 @@ class ReminderWorker(
         val repo = SubscriptionRepository(applicationContext)
         val subs = repo.getEnrichedNow()
 
-        // Always refresh all 3 desktop widgets so countdown numbers stay exact
+        // Always refresh all 3 desktop widgets and re-arm 30-min Doze-safe self-heal alarm
         WidgetRefreshHelper.updateAll(applicationContext)
+        WidgetSelfHealReceiver.scheduleNextSync(applicationContext)
 
         // Find subscriptions due within their configured remindDays (skip already manually renewed)
         val dueSoon = subs.filter { !it.isManualRenewed && it.daysLeft <= it.entity.remindDays }
@@ -111,7 +113,7 @@ class ReminderWorker(
         }
 
         fun scheduleDaily(context: Context) {
-            val request = PeriodicWorkRequestBuilder<ReminderWorker>(12, TimeUnit.HOURS)
+            val request = PeriodicWorkRequestBuilder<ReminderWorker>(6, TimeUnit.HOURS)
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK_NAME,

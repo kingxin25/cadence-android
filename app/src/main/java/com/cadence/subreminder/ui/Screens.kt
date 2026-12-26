@@ -23,6 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -57,7 +59,11 @@ private val CATEGORY_COLORS = mapOf(
 fun SubscriptionListScreen(
     subs: List<EnrichedSubscription>,
     sortMode: SortMode,
+    isBatteryUnrestricted: Boolean,
     onSelectSort: (SortMode) -> Unit,
+    onRequestBatteryUnrestricted: () -> Unit,
+    onOpenAppSettings: () -> Unit,
+    onRefreshWidgets: () -> Unit,
     onToggleTheme: () -> Unit,
     onAddClick: () -> Unit,
     onCardClick: (EnrichedSubscription) -> Unit,
@@ -114,6 +120,25 @@ fun SubscriptionListScreen(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onRefreshWidgets),
+                        shape = CircleShape,
+                        color = palette.card,
+                        border = BorderStroke(1.dp, palette.hairline)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = "同步刷新小组件",
+                                tint = palette.inkSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
                     Surface(
                         modifier = Modifier
                             .size(36.dp)
@@ -213,6 +238,104 @@ fun SubscriptionListScreen(
                             value = nextUnpaid?.remainText ?: "—",
                             valueColor = palette.inkPrimary
                         )
+                    }
+                }
+            }
+        }
+
+        // Battery Keep-Alive Protection Banner (Auto-hides once user grants Unrestricted!)
+        if (!isBatteryUnrestricted) {
+            item {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = palette.card,
+                    border = BorderStroke(1.dp, palette.soon.copy(alpha = 0.35f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(palette.soonBg),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Shield,
+                                    contentDescription = null,
+                                    tint = palette.soon,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "开启防杀后台，避免小组件变空白",
+                                    color = palette.inkPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "三星 One UI 会自动休眠侧载应用，请设为「不受限制」并移出休眠名单",
+                                    color = palette.inkSecondary,
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .clickable(onClick = onRequestBatteryUnrestricted),
+                                shape = RoundedCornerShape(11.dp),
+                                color = palette.accent
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "一键设为不受限制",
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .clickable(onClick = onOpenAppSettings),
+                                shape = RoundedCornerShape(11.dp),
+                                color = palette.canvas,
+                                border = BorderStroke(1.dp, palette.hairline)
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "应用电池设置",
+                                        color = palette.inkSecondary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
